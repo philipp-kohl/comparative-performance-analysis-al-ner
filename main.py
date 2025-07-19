@@ -44,7 +44,7 @@ strategy_group = {
 corpus_step_size = {
     "CoNLL2003": 500,
     "Medmentions": 100,
-    "AURC-7": 375,
+    "AURC-8": 375,
     "WNUT": 500,
     "SCIERC": 75,
     "JNLPBA": 375,
@@ -639,6 +639,7 @@ def compute_robustness_suite(robustness_suite_df: pd.DataFrame):
 
 
 def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df, dst: str):
+
     heatmap_data = pd.merge(domain_wilcoxon_df, corpus_auc, on=["strategy", "corpus"])
     heatmap_data["AUC"] = heatmap_data["auc_diff"] * heatmap_data["stat_significant"] * (
             heatmap_data["auc_diff"] > 0)
@@ -654,6 +655,11 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
 
     # Pivot the data
     heatmap_data_pivot = heatmap_data.pivot(index='corpus', columns=['strategy_group', 'strategy'], values='AUC')
+    average_row = pd.DataFrame(
+        [heatmap_data_pivot.mean(skipna=True)],
+        index=["Ø AUC"]
+    )
+    heatmap_data_pivot = pd.concat([heatmap_data_pivot, average_row])
     heatmap_data_pivot.to_csv("./results/heatmap.csv")
 
     # Create the multi-category x-axis labels
@@ -661,13 +667,20 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
                 list(heatmap_data_pivot.columns.get_level_values(1))]
 
     # Create the heatmap using go.Heatmap for better control over axis labels
+    int_labels = np.round(heatmap_data_pivot.values, 0).astype(int)
+    text_labels = np.where(int_labels == 0, "", int_labels)
+
+
     fig = go.Figure(data=go.Heatmap(
         z=heatmap_data_pivot.values,
-        x=[x_labels[0], x_labels[1]],  # Multi-category axis labels
+        x=[x_labels[0], x_labels[1]],
         y=heatmap_data_pivot.index,
         colorscale=[[0, '#ffffff'], [1e-6, '#e4ebf2'], [1, '#4e95d9']],
         colorbar=dict(title="AUC"),
         showscale=False,
+        text=text_labels,
+        texttemplate="%{text}",
+        textfont={"size": 20},
     ))
 
     # Update layout for multi-category axis
@@ -675,9 +688,23 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
         title=None,
         xaxis=dict(title=None,
                    tickangle=-80,
-                   tickfont={'size': 18}),
+                   tickfont={'size': 20}),
         yaxis=dict(title=None,
-                   tickfont={'size': 18})
+                   tickfont={'size': 20})
+    )
+    fig.update_layout(
+        shapes=[
+            dict(
+                type="line",
+                xref="paper",
+                yref="y",
+                x0=-0.5,
+                x1=1,
+                y0=6.5,
+                y1=6.5,
+                line=dict(color="black", width=2)
+            )
+        ]
     )
 
     # Show the plot
@@ -733,7 +760,7 @@ def main():
     # p_value = compute_friedmanchisquare_test(performance_df)
     # print(f"Fiedman Chisquare test p value: {p_value}")
 
-    plot_per_corpus(df, metrics_to_plot=["test_f1_macro"])
+    # plot_per_corpus(df, metrics_to_plot=["test_f1_macro"])
     #
     # compute_robustness_suite(robustness_suite_df)
     #
