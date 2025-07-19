@@ -287,6 +287,46 @@ def compute_auc(all_df: pd.DataFrame):
 
     return sorted_auc_df
 
+def compute_normalized_auc(all_df: pd.DataFrame):
+    # Mittelwert und Standardabweichung pro Gruppe berechnen
+    mean_and_std_df = (
+        all_df.groupby(['metric_name', 'step', 'corpus', 'experiment_type', 'strategy'])['value']
+        .agg(['mean', 'std'])
+        .reset_index()
+    )
+
+    # Nur gewünschte Metrik behalten
+    filtered_df = mean_and_std_df[mean_and_std_df['metric_name'] == 'test_f1_macro']
+    filtered_df = filtered_df.sort_values(['corpus', 'strategy', 'step'])
+
+    # Maximalen Step pro Korpus bestimmen (für spätere Normalisierung)
+    max_step_per_corpus = (
+        filtered_df.groupby('corpus')['step']
+        .max()
+        .rename('max_step')
+        .reset_index()
+    )
+
+    # Mergen der maximalen Schrittzahl in das DataFrame
+    filtered_df = filtered_df.merge(max_step_per_corpus, on='corpus', how='left')
+
+    # Gruppieren nach Lernkurven
+    grouped = filtered_df.groupby(['metric_name', 'corpus', 'experiment_type', 'strategy'])
+
+    # AUC berechnen und durch maximale Schrittzahl normalisieren
+    def calculate_normalized_auc(group):
+        auc = np.trapz(group['mean'], group['step'])
+        max_step = group['max_step'].iloc[0]
+        return auc / max_step if max_step > 0 else np.nan
+
+    normalized_auc_series = grouped.apply(calculate_normalized_auc)
+
+    # Ergebnis in DataFrame umwandeln
+    normalized_auc_df = normalized_auc_series.reset_index(name='auc')
+    sorted_auc_df = normalized_auc_df.sort_values(['metric_name', 'corpus', 'auc'], ascending=[True, True, False])
+
+    return sorted_auc_df
+
 
 def compute_auc_diff(auc):
     randomizer_df = auc[auc['strategy'] == 'randomizer'].copy()
@@ -659,6 +699,37 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
         [heatmap_data_pivot.mean(skipna=True)],
         index=["Ø AUC"]
     )
+
+    ###
+    # Spaltenweise Mittelwerte berechnen (Ø über Korpora pro Strategie)
+    # Neue Spalte: Durchschnitt pro Korpus (Zeilenmittelwert)
+    # heatmap_data_pivot[("Ø", "pro Korpus")] = heatmap_data_pivot.mean(axis=1, skipna=True)
+    # 1. Relevante Signifikanzdaten vorbereiten
+    significance_mask_df = domain_wilcoxon_df[domain_wilcoxon_df['stat_significant'] == True][['corpus', 'strategy']]
+
+    # 2. Liste der gültigen Kombinationen (corpus, strategy) in ein Set
+    valid_pairs = set(zip(significance_mask_df['corpus'], significance_mask_df['strategy']))
+
+    # 3. Maske erzeugen: gleiche Struktur wie heatmap_data_pivot
+    #    MultiIndex-Ebene 1 enthält Strategie-Namen
+    strategy_names = heatmap_data_pivot.columns.get_level_values(1)
+    corpus_names = heatmap_data_pivot.index
+
+    # 4. Maske mit denselben Dimensionen wie heatmap_data_pivot (Zeilen: Korpora, Spalten: Strategien)
+    mask = pd.DataFrame(False, index=corpus_names, columns=heatmap_data_pivot.columns)
+
+    # 5. Maske mit True befüllen, wo (corpus, strategy) signifikant ist
+    for corpus in corpus_names:
+        for col in heatmap_data_pivot.columns:
+            strategy = col[1]  # Spalten-MultiIndex (group, strategy)
+            if (corpus, strategy) in valid_pairs:
+                mask.loc[corpus, col] = True
+
+    # 6. Durchschnitt nur über signifikante Zellen pro Zeile berechnen
+    #    (nicht-signifikante werden zu NaN gesetzt, dann mit mean(skipna=True))
+    filtered_values = heatmap_data_pivot.where(mask, np.nan)
+    heatmap_data_pivot[("Ø", "pro Korpus")] = filtered_values.mean(axis=1, skipna=True)
+    ###
     heatmap_data_pivot = pd.concat([heatmap_data_pivot, average_row])
     heatmap_data_pivot.to_csv("./results/heatmap.csv")
 
@@ -667,8 +738,12 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
                 list(heatmap_data_pivot.columns.get_level_values(1))]
 
     # Create the heatmap using go.Heatmap for better control over axis labels
-    int_labels = np.round(heatmap_data_pivot.values, 0).astype(int)
-    text_labels = np.where(int_labels == 0, "", int_labels)
+    int_labels = np.round(heatmap_data_pivot.values, 2)
+    text_labels = np.where(
+        (int_labels == 0) | np.isnan(int_labels),
+        "",
+        int_labels
+    )
 
 
     fig = go.Figure(data=go.Heatmap(
@@ -793,6 +868,14 @@ def main():
     #
     domain_wilcoxon_df = compute_wilcoxon_test_per_domain(performance_df)
     domain_wilcoxon_df.to_csv("./results/domain_wilcoxon.csv")
+
+    auc_normalized = compute_normalized_auc(performance_df)
+    auc_diff_normalized = compute_auc_diff(auc_normalized)
+    corpus_auc_norm = auc_diff_normalized.groupby(["metric_name", "strategy", "corpus"])["auc_diff"].mean().reset_index()
+    corpus_auc_norm = corpus_auc_norm.sort_values(by=["corpus", "auc_diff"], ascending=[True, False])
+    corpus_auc_norm["auc_diff"] = corpus_auc_norm["auc_diff"] * 100
+    create_heatmap_for_best_strategies_per_domain(corpus_auc_norm, domain_wilcoxon_df,
+                                                  "./results/domain_wilcoxon_heatmap_normalized.html")
 
     create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df,
                                                   "./results/domain_wilcoxon_heatmap.html")
