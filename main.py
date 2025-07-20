@@ -211,13 +211,15 @@ def plot_group(name_df_tuple):
         '#98df8a',  # Light Green
         '#c5b0d5'  # Light Purple
     ]
-    fig = px.line(df, x='step', y='mean', color='strategy',
+
+    df_filtered = df[df.groupby('strategy').cumcount() != 0]
+    fig = px.line(df_filtered, x='step', y='mean', color='strategy',
                   labels={
-                      'step': 'Number of Data Points',
-                      'mean': "Mean F1 Macro",
-                      'strategy': 'Strategy'
+                      'step': 'Anzahl Dokumente',
+                      'mean': "F1 Macro",
+                      'strategy': 'AL-Strategie'
                   },
-                  #title='Mean by Step for Different Strategies',
+                  # title='Mean by Step for Different Strategies',
                   title=None,
                   color_discrete_sequence=color_palette,
                   line_dash='strategy',  # This applies the dash styles based on the strategy column
@@ -227,12 +229,13 @@ def plot_group(name_df_tuple):
     fig.update_layout(
         xaxis=dict(range=[0, 10000]),
         legend=dict(
-            x=0.6,  # Adjust x position (0 is far left, 1 is far right)
+            x=0.55,  # Adjust x position (0 is far left, 1 is far right)
             y=0.01,  # Adjust y position (0 is bottom, 1 is top)
             bgcolor='rgba(255, 255, 255, 0.5)',  # Optional: Add a semi-transparent background to the legend
             bordercolor='Black',  # Optional: Add a border color to the legend
             borderwidth=0  # Optional: Add border width
-        )
+        ),
+        font=dict(size=14),
         # Limit x-axis from 0 to 10k
     )
 
@@ -240,7 +243,6 @@ def plot_group(name_df_tuple):
     fig.write_image(f"./results/{group_name}-mean.png", scale=2)
     fig.write_image(f"./results/{group_name}-mean.pdf", scale=2)
     fig.write_html(f"./results/{group_name}-mean.html")
-
 
     fig = px.line(df, x='step', y='std', color='strategy',
                   labels={
@@ -286,6 +288,7 @@ def compute_auc(all_df: pd.DataFrame):
     sorted_auc_df = auc_df.sort_values(['metric_name', 'corpus', 'auc'], ascending=[True, True, False])
 
     return sorted_auc_df
+
 
 def compute_normalized_auc(all_df: pd.DataFrame):
     # Mittelwert und Standardabweichung pro Gruppe berechnen
@@ -376,9 +379,140 @@ def compute_robustness(df):
     mean_and_std_df = (df.groupby(['metric_name', 'step', 'corpus', 'experiment_type', 'strategy'])['value']
                        .agg(['mean', 'std']).reset_index())
     condition = (mean_and_std_df['metric_name'].isin(['test_f1_macro'])) & (
-            mean_and_std_df["experiment_type"] == "robustness")
+            mean_and_std_df["experiment_type"] == "robustness") & (
+                        (mean_and_std_df["corpus"] == "JNLPBA") |
+                        ((mean_and_std_df["corpus"] == "Medmentions") &
+                         (mean_and_std_df['step'].isin([26, 126, 226, 326]))
+                         )
+                )
+
+    mean_and_std_df["std"] = mean_and_std_df["std"] * 100
     filtered_df = mean_and_std_df[condition]
     robustness = filtered_df.groupby("strategy")["std"].mean()
+
+    # Ausgangspunkt: DataFrame mit ["strategy", "step", "corpus", "std"]
+    robustness_per_step = filtered_df.groupby(["strategy", "step", "corpus"])["std"].mean().reset_index()
+
+    # Neues Feld für nummerierte Steps vorbereiten
+    robustness_per_step["step_mapped"] = None
+
+    # Pro Corpus die Steps durchnummerieren
+    for corpus in robustness_per_step["corpus"].unique():
+        mask = robustness_per_step["corpus"] == corpus
+        unique_steps = sorted(robustness_per_step.loc[mask, "step"].unique())
+        step_mapping = {original_step: str(i) for i, original_step in enumerate(unique_steps)}
+        robustness_per_step.loc[mask, "step_mapped"] = robustness_per_step.loc[mask, "step"].map(step_mapping)
+
+    # Mapping anwenden
+    robustness_per_step = robustness_per_step[robustness_per_step['step_mapped'] != '0']
+
+    fig = px.line(
+        robustness_per_step,
+        x="step_mapped",
+        y="std",
+        color="strategy",
+        # title="Standardabweichung des F1-Scores pro Active Learning Schritt",
+        labels={"step_mapped": "AL-Zyklus", "std": "Standardabweichung", "strategy": "AL-Strategie"}
+    )
+
+    fig.update_layout(
+        legend=dict(title="AL-Strategie"),
+        xaxis=dict(tickmode='array'),
+        template="plotly_white"
+    )
+
+    fig.show()
+    ####
+    df_jnlpba = robustness_per_step[robustness_per_step["corpus"] == "JNLPBA"].copy()
+
+    # Summe der Standardabweichung pro Strategie
+    strategy_order = (
+        df_jnlpba.groupby("strategy")["std"].sum()
+        .sort_values(ascending=False)
+        .index.tolist()
+    )
+
+    # Als kategorisch definieren, damit Plotly die Reihenfolge respektiert
+    df_jnlpba["strategy"] = pd.Categorical(df_jnlpba["strategy"], categories=strategy_order, ordered=True)
+
+    df_jnlpba["std_text"] = df_jnlpba["std"].round(3).astype(str)
+    fig = px.bar(
+        df_jnlpba,
+        x="strategy",
+        y="std",
+        text="std_text",
+        color="step_mapped",
+        barmode="stack",
+        labels={
+            "strategy": "AL-Strategie",
+            "std": "Standardabweichung",
+            "step_mapped": "AL-Zyklus"
+        },
+        # title="Gestapelte Standardabweichung der F1-Scores pro Strategie über AL-Schritte"
+    )
+
+    fig.update_traces(textposition='inside')
+    fig.update_layout(
+        template="plotly_white",
+        xaxis_tickangle=-45,
+        uniformtext_mode='hide',
+        font=dict(size=14),
+        xaxis=dict(categoryorder="array", categoryarray=strategy_order)
+    )
+
+    fig.show()
+
+    pio.kaleido.scope.mathjax = None
+    pio.write_image(fig,
+                    "/home/philipp/Repositories/Diss/dissertation-philipp-kohl-2024/doc/chapter-7-vergleichsstudie/figures/stacked-std.pdf",
+                    format='pdf')
+
+    pivot = robustness_per_step.pivot_table(index=["strategy", "step_mapped"], columns="corpus", values="std")
+    pivot = pivot.dropna(subset=["JNLPBA", "Medmentions"])
+    pivot["diff"] = pivot["JNLPBA"] - pivot["Medmentions"]
+    pivot = pivot.reset_index()
+
+    # Sortieren für klare Achsenstruktur (optional, aber empfehlenswert)
+    pivot_sorted = pivot.sort_values(by=["strategy", "step_mapped"])
+
+    # Achsen vorbereiten
+    x_vals = sorted(pivot_sorted["step_mapped"].unique())
+    y_vals = sorted(pivot_sorted["strategy"].unique())
+
+    # 2D-Matrix für Z-Werte erzeugen (z.B. als Pivot-Tabelle)
+    z_matrix = pivot_sorted.pivot(index="strategy", columns="step_mapped", values="diff").reindex(index=y_vals,
+                                                                                                  columns=x_vals).values
+
+    # Optional: Textwerte für Anzeige in Zellen (z. B. gerundet)
+    text_vals = np.round(z_matrix, 3).astype(str)
+    fig = go.Figure(data=go.Heatmap(
+        z=z_matrix,
+        x=x_vals,
+        y=y_vals,
+        text=text_vals,
+        texttemplate="%{text}",
+        colorscale="Viridis",
+        zmin=0,
+        zmax=3,
+        colorbar=dict(title="Differenz")
+    ))
+
+    # Layout anpassen
+    fig.update_layout(
+        # title="Differenz der Standardabweichung zwischen JNLPBA und MedMentions",
+        xaxis_title="AL-Zyklus",
+        yaxis_title="AL-Strategie",
+        font=dict(size=14),
+        template="plotly_white"
+    )
+
+    fig.show()
+
+    pio.kaleido.scope.mathjax = None
+    pio.write_image(fig,
+                    "/home/philipp/Repositories/Diss/dissertation-philipp-kohl-2024/doc/chapter-7-vergleichsstudie/figures/std-diff.pdf",
+                    format='pdf')
+
     return robustness.sort_values(ascending=True)
 
 
@@ -511,20 +645,128 @@ def check_on_normality(df):
                 print(e)
 
 
-def compute_proposing_duration(df: pd.DataFrame):
-    proposing_duration = df[df["metric_name"] == "proposing_duration"]
-    proposing_duration["normalized_duration"] = proposing_duration["value"] / proposing_duration["corpus"].map(corpus_step_size)
+def compute_proposing_duration(df: pd.DataFrame, metric: str = "proposing_duration"):
+    proposing_duration = df[df["metric_name"] == metric]
+    proposing_duration["normalized_duration"] = proposing_duration["value"] / proposing_duration["corpus"].map(
+        corpus_step_size)
     fig = px.box(proposing_duration, x="strategy", y="normalized_duration", title=None,
                  labels={
-                     'normalized_duration': "Duration (seconds)",
-                     'strategy': "Strategies",
+                     'normalized_duration': "Berechnungszeit (Sek.)",
+                     'strategy': "AL-Strategien",
                  },
                  )
-    fig.update_layout(xaxis_title='',)
-    fig.write_image(f"./results/proposing_duration_overall.pdf", scale=2)
-    fig.write_html(f"./results/proposing_duration_overall.html")
+    fig.update_layout(xaxis_title='', )
+    fig.write_image(f"./results/{metric}_overall.pdf", scale=2)
+    fig.write_html(f"./results/{metric}_overall.html")
 
     return proposing_duration.groupby(["strategy"])["value"].agg(["mean", "min", "max", "median"])
+
+
+# def compute_duration(df: pd.DataFrame, metric: str = "iteration_duration"):
+#     df_filtered = df[df["metric_name"].isin(["iteration_duration", "training_duration"])]
+#
+#     # Pivotieren: jede run_id bekommt ihre beiden Werte in Spalten
+#     df_pivot = df_filtered.pivot(index=["run_id", "step", "strategy", "corpus"], columns="metric_name", values="value")
+#
+#     # Differenz berechnen
+#     df_pivot["duration"] = (df_pivot["iteration_duration"] - df_pivot["training_duration"]) / 60
+#
+#     # Optional: Ergebnis anzeigen
+#     proposing_duration = df_pivot[["duration"]].reset_index()
+#     # proposing_duration["normalized_duration"] = proposing_duration["value"] / 60
+#     fig = px.box(proposing_duration, x="strategy", y="duration", title=None,
+#                  labels={
+#                      'normalized_duration': "Berechnungszeit (Min.)",
+#                      'strategy': "AL-Strategien",
+#                  },
+#                  points=False
+#
+#                  )
+#     fig.update_layout(xaxis_title='', )
+#     fig.write_image(f"./results/{metric}_overall.pdf", scale=2)
+#     fig.write_html(f"./results/{metric}_overall.html")
+
+def compute_duration(df: pd.DataFrame, metric: str = "iteration_duration"):
+    # Farbpalette für Gruppen (optional, aber hilfreich für Konsistenz)
+    group_colors = {
+        "exploitation": "#1f77b4",  # Blau
+        "exploration": "#2ca02c",  # Grün
+        "hybrid": "#ff7f0e"  # Orange
+    }
+
+    # 1. Filtern und Pivotieren
+    df_filtered = df[df["metric_name"].isin(["iteration_duration", "training_duration"])]
+    df_pivot = df_filtered.pivot(index=["run_id", "step", "strategy", "corpus"],
+                                 columns="metric_name", values="value")
+
+    # 2. Dauer berechnen (in Minuten)
+    df_pivot["duration"] = (df_pivot["iteration_duration"] - df_pivot["training_duration"]) / 60
+
+    # 3. Zurück in DataFrame-Form
+    proposing_duration = df_pivot[["duration"]].reset_index()
+
+    # 4. Strategiegruppe zuordnen
+    proposing_duration["strategy_group"] = proposing_duration["strategy"].map(strategy_group)
+
+    # 5. Optional: Strategie-Namen anpassen (wie in Heatmap)
+    proposing_duration["strategy"] = proposing_duration["strategy"].replace({
+        "sequential_representation_lc": "seq_rep_lc",
+        "representative_diversity": "rep_diversity"
+    })
+
+    # 6. Strategien sortieren nach Gruppe (optional, für schönere Plot-Reihenfolge)
+    strategy_group_order = {'exploitation': 1, 'exploration': 2, 'hybrid': 3, 'baseline': 4}
+    proposing_duration["group_order"] = proposing_duration["strategy_group"].map(strategy_group_order)
+    proposing_duration = proposing_duration.sort_values(by=["group_order", "strategy"])
+
+    fig = go.Figure()
+
+    def lighten_color(hex_color, factor=0.3):
+        """
+        Hellt eine HEX-Farbe auf (z. B. für Füllfarben in Plotly).
+        Faktor 0.0 = keine Änderung, 1.0 = weiß.
+        """
+        hex_color = hex_color.lstrip('#')
+        rgb = [int(hex_color[i:i + 2], 16) for i in (0, 2, 4)]
+        lightened_rgb = [int(c + (255 - c) * factor) for c in rgb]
+        return '#{:02x}{:02x}{:02x}'.format(*lightened_rgb)
+
+    for strategy in proposing_duration["strategy"].unique():
+        group = proposing_duration[proposing_duration["strategy"] == strategy]["strategy_group"].iloc[0]
+        color = group_colors.get(group, "gray")
+        fig.add_trace(go.Box(
+            y=proposing_duration[proposing_duration["strategy"] == strategy]["duration"],
+            name=strategy,
+            marker_color=color,
+            boxpoints=False,
+            line=dict(width=1, color=color),
+            fillcolor=lighten_color(color, factor=0.8) if color != "gray" else color,
+            showlegend=False,
+        ))
+
+    for group, color in group_colors.items():
+        fig.add_trace(go.Scatter(
+            x=[None], y=[None],
+            mode="markers",
+            marker=dict(color=color, size=10),
+            name=group,
+            showlegend=True
+        ))
+
+    # 6. Layout anpassen
+    fig.update_layout(
+        # width=1800,
+        # height=600,
+        yaxis_title="Berechnungszeit (Min.)",
+        xaxis_title="AL-Strategien",
+        xaxis_tickangle=-45,
+        font=dict(size=14),
+        showlegend=True  # falls Legende nicht nötig ist
+    )
+
+    pio.write_image(fig,
+                    "/home/philipp/Repositories/Diss/dissertation-philipp-kohl-2024/doc/chapter-7-vergleichsstudie/figures/iteration-duration-overall.pdf",
+                    format='pdf')
 
 
 def compute_bias(df_bias: pd.DataFrame):
@@ -534,12 +776,50 @@ def compute_bias(df_bias: pd.DataFrame):
     fig.write_image("./results/bias_per_corpus.pdf", scale=2)
     fig.show()
 
+    df_filtered = df_bias[
+        (df_bias["strategy"] == "max-tag-count") &
+        (df_bias["corpus"] == "data/processed_data/conll2003")
+        ]
+
+    # Gruppieren nach 'experiment_run_id' und 'run_id', sortieren nach 'start_time'
+    df_grouped = (
+        df_bias
+        .sort_values(by="start_time")  # sortiere zuerst nach Zeit
+        .groupby(["experiment_run_id", "parent_run_id", "run_id", "strategy", "corpus"])  # gruppiere
+        ["Bias"]  # wähle die Spalte für den Mittelwert
+        .mean()
+        .reset_index()
+    )
+
+
     means = df_bias.groupby(["strategy"])["Bias"].mean().reset_index()
     fig = px.bar(means, x='strategy', y='Bias',
                  title=None)
     fig.update_layout(xaxis_title='', )
-    fig.write_image("./results/bias_per_strategy.pdf", scale=2)
+    # fig.write_image("./results/bias-per-strategy.pdf", scale=2)
+    fig.update_layout(yaxis=dict(range=[0.9, 1.8]))
     fig.show()
+    pio.write_image(fig,
+                    "/home/philipp/Repositories/Diss/dissertation-philipp-kohl-2024/doc/chapter-7-vergleichsstudie/figures/bias-per-strategy.pdf",
+                    format='pdf')
+
+    means = df_bias.groupby(["strategy"])["bias_log_distr_diff"].mean().reset_index()
+    fig = px.bar(means, x='strategy', y='bias_log_distr_diff',
+                 title=None)
+    fig.update_layout(xaxis_title='', )
+    fig.write_image("./results/bias_per_strategy_log_diff.pdf", scale=2)
+    fig.show()
+
+    means = df_bias.groupby(["strategy"])["bias_distr_diff"].mean().reset_index()
+    fig = px.bar(means, x='strategy', y='bias_distr_diff',
+                 title=None)
+    fig.update_layout(xaxis_title='', )
+    fig.update_layout(yaxis=dict(range=[1, 1.25]))
+    # fig.write_image("./results/bias-per-strategy-diff.pdf", scale=2)
+    fig.show()
+    pio.write_image(fig,
+                    "/home/philipp/Repositories/Diss/dissertation-philipp-kohl-2024/doc/chapter-7-vergleichsstudie/figures/bias-per-strategy-diff.pdf",
+                    format='pdf')
 
     return means
 
@@ -679,7 +959,6 @@ def compute_robustness_suite(robustness_suite_df: pd.DataFrame):
 
 
 def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df, dst: str):
-
     heatmap_data = pd.merge(domain_wilcoxon_df, corpus_auc, on=["strategy", "corpus"])
     heatmap_data["AUC"] = heatmap_data["auc_diff"] * heatmap_data["stat_significant"] * (
             heatmap_data["auc_diff"] > 0)
@@ -745,7 +1024,6 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
         int_labels
     )
 
-
     fig = go.Figure(data=go.Heatmap(
         z=heatmap_data_pivot.values,
         x=[x_labels[0], x_labels[1]],
@@ -790,7 +1068,8 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
 def main():
     os.environ["MLFLOW_TRACKING_URI"] = "http://localhost:5000"
 
-    data_path = Path("./mlflow/mlflow_metrics.csv")
+    # data_path = Path("./mlflow/mlflow_metrics.csv")
+    data_path = Path("./mlflow/mlflow_metrics_merged.csv")
     if data_path.exists():
         print(f"Use stored file: {data_path}")
         df = pd.read_csv(data_path)
@@ -835,9 +1114,9 @@ def main():
     # p_value = compute_friedmanchisquare_test(performance_df)
     # print(f"Fiedman Chisquare test p value: {p_value}")
 
-    # plot_per_corpus(df, metrics_to_plot=["test_f1_macro"])
+    plot_per_corpus(df, metrics_to_plot=["test_f1_macro"])
     #
-    # compute_robustness_suite(robustness_suite_df)
+    compute_robustness_suite(robustness_suite_df)
     #
     auc = compute_auc(performance_df)
     auc.to_csv("./results/auc.csv")
@@ -871,7 +1150,8 @@ def main():
 
     auc_normalized = compute_normalized_auc(performance_df)
     auc_diff_normalized = compute_auc_diff(auc_normalized)
-    corpus_auc_norm = auc_diff_normalized.groupby(["metric_name", "strategy", "corpus"])["auc_diff"].mean().reset_index()
+    corpus_auc_norm = auc_diff_normalized.groupby(["metric_name", "strategy", "corpus"])[
+        "auc_diff"].mean().reset_index()
     corpus_auc_norm = corpus_auc_norm.sort_values(by=["corpus", "auc_diff"], ascending=[True, False])
     corpus_auc_norm["auc_diff"] = corpus_auc_norm["auc_diff"] * 100
     create_heatmap_for_best_strategies_per_domain(corpus_auc_norm, domain_wilcoxon_df,
@@ -881,8 +1161,8 @@ def main():
                                                   "./results/domain_wilcoxon_heatmap.html")
 
     mean_proposing_duration = compute_proposing_duration(performance_df)
+    mean_iteration_duration = compute_duration(performance_df)
     mean_proposing_duration.to_csv("./results/proposing_duration_overall.csv")
-
 
     df_bias["bias_log_distr_diff"] = df_bias_log_distr_diff["Bias"]
     df_bias["bias_distr_diff"] = df_bias_log_distr_diff["Bias"]
@@ -922,7 +1202,8 @@ def main():
             if not filtered_subgroup.empty:
                 first_match = filtered_subgroup.loc[filtered_subgroup['normalized_step'].idxmin()]
                 annotated_difference = (best_randomizer_step - first_match['normalized_step']) * step_size
-                annotated_difference_ratio = (best_randomizer_step - first_match['normalized_step']) / best_randomizer_step
+                annotated_difference_ratio = (best_randomizer_step - first_match[
+                    'normalized_step']) / best_randomizer_step
                 first_match['annotated_difference'] = annotated_difference
                 first_match['annotated_difference_ratio'] = annotated_difference_ratio
                 return first_match
@@ -954,6 +1235,23 @@ def main():
 
     res: pd.DataFrame = final_results.groupby("strategy")["annotated_difference_ratio"].mean()
     res.to_csv("./results/annotation_diff_ratio_mean.csv")
+
+    # DATA DISTRIBUTION
+
+    df_filtered = df_data_distribution[
+        (df_bias["strategy"] == "max-tag-count") &
+        (df_bias["corpus"] == "data/processed_data/conll2003")
+        ]
+
+    # Gruppieren nach 'experiment_run_id' und 'run_id', sortieren nach 'start_time'
+    df_grouped = (
+        df_bias
+        .sort_values(by="start_time")  # sortiere zuerst nach Zeit
+        .groupby(["experiment_run_id", "parent_run_id", "run_id", "strategy", "corpus"])  # gruppiere
+        ["Bias"]  # wähle die Spalte für den Mittelwert
+        .mean()
+        .reset_index()
+    )
 
 
 if __name__ == "__main__":

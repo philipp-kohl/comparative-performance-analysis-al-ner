@@ -43,7 +43,7 @@
 59,information_density,JNLPBA,1.8173175257046858e-65,True
 24,diversity,JNLPBA,4.837124214041189e-59,True
 17,fluctuation_history,JNLPBA,3.25623422247769e-23,True
-38,k_means_bert,JNLPBA,0.040714263916015625,True
+38,k_means_bert,JNLPBA,0.03867245428227622,True
 80,least_confidence,JNLPBA,0.9999999999998904,False
 66,entropy,JNLPBA,0.9999999999999309,False
 73,margin_confidence,JNLPBA,1.0,False
