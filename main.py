@@ -41,6 +41,55 @@ strategy_group = {
     "tag_flip": "exploitation",
 }
 
+strategy_group_renamed = {
+    "randomizer": "baseline",
+    "Diversity": "exploration",
+    "Entropy": "exploitation",
+    "Fluctuation History": "exploitation",
+    "Information Density": "hybrid",
+    "BERT-KM": "exploration",
+    "Least Confidence": "exploitation",
+    "Margin Confidence": "exploitation",
+    "MRD": "exploration",
+    "Round Robin": "exploitation",
+    "Unsupervised LC": "hybrid",
+    "Tag Count": "exploitation",
+    "Tag Flip": "exploitation",
+}
+
+
+strategy_group_renamed_mapping = {
+    "randomizer": "randomizer",
+    "diversity": "Diversity",
+    "entropy": "Entropy",
+    "fluctuation_history": "Fluctuation History",
+    "information_density": "Information Density",
+    "k_means_bert": "BERT-KM",
+    "least_confidence": "Least Confidence",
+    "margin_confidence": "Margin Confidence",
+    "representative_diversity": "MRD",
+    "round_robin": "Round Robin",
+    "sequential_representation_lc": "Unsupervised LC",
+    "tag_count": "Tag Count",
+    "tag_flip": "Tag Flip",
+}
+
+strategy_group_mapping_bias = {
+    "randomizer": "Referenzstrategie",
+    "diversity": "Diversity",
+    "entropy-confidence": "Entropy",
+    "fluctuation-historical-sequence": "Fluctuation History",
+    "information-density": "Information Density",
+    "k_means_cluster-based-bert-km": "BERT-KM",
+    "least-confidence": "Least Confidence",
+    "margin-confidence": "Margin Confidence",
+    "representative.diversity": "MRD",
+    "round-robin-highest-confidence": "Round Robin",
+    "sequential-representation-least-confidence": "Unsupervised LC",
+    "max-tag-count": "Tag Count",
+    "tag-flip-historical": "Tag Flip",
+}
+
 corpus_step_size = {
     "CoNLL2003": 500,
     "Medmentions": 100,
@@ -192,7 +241,7 @@ def plot_group(name_df_tuple):
     print(f"Processing group: {name}")
 
     dash_styles = {}
-    for key in strategy_group:
+    for key in strategy_group_renamed:
         dash_styles[key] = "solid"
     dash_styles["randomizer"] = "dash"
 
@@ -229,7 +278,7 @@ def plot_group(name_df_tuple):
     fig.update_layout(
         xaxis=dict(range=[0, 10000]),
         legend=dict(
-            x=0.55,  # Adjust x position (0 is far left, 1 is far right)
+            x=0.65,  # Adjust x position (0 is far left, 1 is far right)
             y=0.01,  # Adjust y position (0 is bottom, 1 is top)
             bgcolor='rgba(255, 255, 255, 0.5)',  # Optional: Add a semi-transparent background to the legend
             bordercolor='Black',  # Optional: Add a border color to the legend
@@ -265,6 +314,19 @@ def plot_per_corpus(all_df: pd.DataFrame, metrics_to_plot: List[str] = None):
     mean_and_std_df = (all_df.groupby(['metric_name', 'step', 'corpus', 'experiment_type', 'strategy'])['value']
                        .agg(['mean', 'std']).reset_index())
     filtered_df = mean_and_std_df[mean_and_std_df['metric_name'].isin(metrics_to_plot)]
+
+    filtered_df.loc[filtered_df["strategy"] == "entropy", "strategy"] = "Entropy"
+    filtered_df.loc[filtered_df["strategy"] == "fluctuation_history", "strategy"] = "Fluctuation History"
+    filtered_df.loc[filtered_df["strategy"] == "least_confidence", "strategy"] = "Least Confidence"
+    filtered_df.loc[filtered_df["strategy"] == "margin_confidence", "strategy"] = "Margin Confidence"
+    filtered_df.loc[filtered_df["strategy"] == "round_robin", "strategy"] = "Round Robin"
+    filtered_df.loc[filtered_df["strategy"] == "tag_count", "strategy"] = "Tag Count"
+    filtered_df.loc[filtered_df["strategy"] == "tag_flip", "strategy"] = "Tag Flip"
+    filtered_df.loc[filtered_df["strategy"] == "diversity", "strategy"] = "Diversity"
+    filtered_df.loc[filtered_df["strategy"] == "k_means_bert", "strategy"] = "BERT-KM"
+    filtered_df.loc[filtered_df["strategy"] == "representative_diversity", "strategy"] = "MRD"
+    filtered_df.loc[filtered_df["strategy"] == "information_density", "strategy"] = "Information Density"
+    filtered_df.loc[filtered_df["strategy"] == "sequential_representation_lc", "strategy"] = "Unsupervised LC"
 
     grouped = filtered_df.groupby(['metric_name', 'corpus', 'experiment_type'])
     with multiprocessing.Pool(processes=multiprocessing.cpu_count()) as pool:
@@ -424,6 +486,7 @@ def compute_robustness(df):
     fig.show()
     ####
     df_jnlpba = robustness_per_step[robustness_per_step["corpus"] == "JNLPBA"].copy()
+    df_jnlpba["strategy"] = df_jnlpba["strategy"].map(strategy_group_renamed_mapping)
 
     # Summe der Standardabweichung pro Strategie
     strategy_order = (
@@ -446,7 +509,7 @@ def compute_robustness(df):
         labels={
             "strategy": "AL-Strategie",
             "std": "Standardabweichung",
-            "step_mapped": "AL-Zyklus"
+            "step_mapped": "AL-Zyklus",
         },
         # title="Gestapelte Standardabweichung der F1-Scores pro Strategie über AL-Schritte"
     )
@@ -456,7 +519,7 @@ def compute_robustness(df):
         template="plotly_white",
         xaxis_tickangle=-45,
         uniformtext_mode='hide',
-        font=dict(size=14),
+        font=dict(size=16),
         xaxis=dict(categoryorder="array", categoryarray=strategy_order)
     )
 
@@ -467,7 +530,9 @@ def compute_robustness(df):
                     "/home/philipp/Repositories/Diss/dissertation-philipp-kohl-2024/doc/chapter-7-vergleichsstudie/figures/stacked-std.pdf",
                     format='pdf')
 
+    robustness_per_step["strategy"] = robustness_per_step["strategy"].map(strategy_group_renamed_mapping)
     pivot = robustness_per_step.pivot_table(index=["strategy", "step_mapped"], columns="corpus", values="std")
+
     pivot = pivot.dropna(subset=["JNLPBA", "Medmentions"])
     pivot["diff"] = pivot["JNLPBA"] - pivot["Medmentions"]
     pivot = pivot.reset_index()
@@ -483,7 +548,8 @@ def compute_robustness(df):
     z_matrix = pivot_sorted.pivot(index="strategy", columns="step_mapped", values="diff").reindex(index=y_vals,
                                                                                                   columns=x_vals).values
 
-    # Optional: Textwerte für Anzeige in Zellen (z. B. gerundet)
+
+    # Optional: Textwerte für Anzeige in Zellen (z.B. gerundet)
     text_vals = np.round(z_matrix, 3).astype(str)
     fig = go.Figure(data=go.Heatmap(
         z=z_matrix,
@@ -502,7 +568,7 @@ def compute_robustness(df):
         # title="Differenz der Standardabweichung zwischen JNLPBA und MedMentions",
         xaxis_title="AL-Zyklus",
         yaxis_title="AL-Strategie",
-        font=dict(size=14),
+        font=dict(size=16),
         template="plotly_white"
     )
 
@@ -718,12 +784,29 @@ def compute_duration(df: pd.DataFrame, metric: str = "iteration_duration"):
     strategy_group_order = {'exploitation': 1, 'exploration': 2, 'hybrid': 3, 'baseline': 4}
     proposing_duration["group_order"] = proposing_duration["strategy_group"].map(strategy_group_order)
     proposing_duration = proposing_duration.sort_values(by=["group_order", "strategy"])
+    strategy_group_renamed_mapping = {
+        "randomizer": "Referenzstrategie",
+        "diversity": "Diversity",
+        "entropy": "Entropy",
+        "fluctuation_history": "Fluctuation History",
+        "information_density": "Information Density",
+        "k_means_bert": "BERT-KM",
+        "least_confidence": "Least Confidence",
+        "margin_confidence": "Margin Confidence",
+        "rep_diversity": "MRD",
+        "round_robin": "Round Robin",
+        "seq_rep_lc": "Unsupervised LC",
+        "tag_count": "Tag Count",
+        "tag_flip": "Tag Flip",
+    }
+
+    proposing_duration["strategy"] = proposing_duration["strategy"].map(strategy_group_renamed_mapping)
 
     fig = go.Figure()
 
     def lighten_color(hex_color, factor=0.3):
         """
-        Hellt eine HEX-Farbe auf (z. B. für Füllfarben in Plotly).
+        Hellt eine HEX-Farbe auf (z.B. für Füllfarben in Plotly).
         Faktor 0.0 = keine Änderung, 1.0 = weiß.
         """
         hex_color = hex_color.lstrip('#')
@@ -793,11 +876,13 @@ def compute_bias(df_bias: pd.DataFrame):
 
 
     means = df_bias.groupby(["strategy"])["Bias"].mean().reset_index()
+    means["strategy"] = means["strategy"].map(strategy_group_mapping_bias)
     fig = px.bar(means, x='strategy', y='Bias',
                  title=None)
     fig.update_layout(xaxis_title='', )
     # fig.write_image("./results/bias-per-strategy.pdf", scale=2)
-    fig.update_layout(yaxis=dict(range=[0.9, 1.8]))
+    fig.update_layout(yaxis=dict(range=[0.9, 1.8]),
+                      font=dict(size=16))
     fig.show()
     pio.write_image(fig,
                     "/home/philipp/Repositories/Diss/dissertation-philipp-kohl-2024/doc/chapter-7-vergleichsstudie/figures/bias-per-strategy.pdf",
@@ -811,10 +896,12 @@ def compute_bias(df_bias: pd.DataFrame):
     fig.show()
 
     means = df_bias.groupby(["strategy"])["bias_distr_diff"].mean().reset_index()
+    means["strategy"] = means["strategy"].map(strategy_group_mapping_bias)
     fig = px.bar(means, x='strategy', y='bias_distr_diff',
                  title=None)
     fig.update_layout(xaxis_title='', )
-    fig.update_layout(yaxis=dict(range=[1, 1.25]))
+    fig.update_layout(yaxis=dict(range=[1, 1.25],),
+                      font=dict(size=16))
     # fig.write_image("./results/bias-per-strategy-diff.pdf", scale=2)
     fig.show()
     pio.write_image(fig,
@@ -960,6 +1047,7 @@ def compute_robustness_suite(robustness_suite_df: pd.DataFrame):
 
 def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df, dst: str):
     heatmap_data = pd.merge(domain_wilcoxon_df, corpus_auc, on=["strategy", "corpus"])
+
     heatmap_data["AUC"] = heatmap_data["auc_diff"] * heatmap_data["stat_significant"] * (
             heatmap_data["auc_diff"] > 0)
     heatmap_data["strategy_group"] = heatmap_data["strategy"].map(strategy_group)
@@ -968,8 +1056,20 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
     strategy_group_order = {'exploitation': 1, 'exploration': 2, 'hybrid': 3}
     heatmap_data["group_order"] = heatmap_data["strategy_group"].map(strategy_group_order)
 
-    heatmap_data.loc[heatmap_data["strategy"] == "sequential_representation_lc", "strategy"] = "seq_rep_lc"
-    heatmap_data.loc[heatmap_data["strategy"] == "representative_diversity", "strategy"] = "rep_diversity"
+    heatmap_data.loc[heatmap_data["strategy"] == "entropy", "strategy"] = "Entropy"
+    heatmap_data.loc[heatmap_data["strategy"] == "fluctuation_history", "strategy"] = "Fluctuation History"
+    heatmap_data.loc[heatmap_data["strategy"] == "least_confidence", "strategy"] = "Least Confidence"
+    heatmap_data.loc[heatmap_data["strategy"] == "margin_confidence", "strategy"] = "Margin Confidence"
+    heatmap_data.loc[heatmap_data["strategy"] == "round_robin", "strategy"] = "Round Robin"
+    heatmap_data.loc[heatmap_data["strategy"] == "tag_count", "strategy"] = "Tag Count"
+    heatmap_data.loc[heatmap_data["strategy"] == "tag_flip", "strategy"] = "Tag Flip"
+    heatmap_data.loc[heatmap_data["strategy"] == "diversity", "strategy"] = "Diversity"
+    heatmap_data.loc[heatmap_data["strategy"] == "k_means_bert", "strategy"] = "BERT-KM"
+    heatmap_data.loc[heatmap_data["strategy"] == "representative_diversity", "strategy"] = "MRD"
+    heatmap_data.loc[heatmap_data["strategy"] == "information_density", "strategy"] = "Information Density"
+    heatmap_data.loc[heatmap_data["strategy"] == "sequential_representation_lc", "strategy"] = "Unsupervised LC"
+    heatmap_data.loc[heatmap_data["corpus"] == "SCIERC", "corpus"] = "SciERC"
+
     heatmap_data = heatmap_data.sort_values(by=["group_order", "strategy"])
 
     # Pivot the data
@@ -984,7 +1084,7 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
     # Neue Spalte: Durchschnitt pro Korpus (Zeilenmittelwert)
     # heatmap_data_pivot[("Ø", "pro Korpus")] = heatmap_data_pivot.mean(axis=1, skipna=True)
     # 1. Relevante Signifikanzdaten vorbereiten
-    significance_mask_df = domain_wilcoxon_df[domain_wilcoxon_df['stat_significant'] == True][['corpus', 'strategy']]
+    significance_mask_df = heatmap_data[heatmap_data['stat_significant'] == True][['corpus', 'strategy']]
 
     # 2. Liste der gültigen Kombinationen (corpus, strategy) in ein Set
     valid_pairs = set(zip(significance_mask_df['corpus'], significance_mask_df['strategy']))
@@ -1060,9 +1160,10 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
         ]
     )
 
+    changed_dst = dst.replace(".html", "")
     # Show the plot
-    fig.write_html(dst)
-    fig.write_image(dst + ".pdf", width=1200, height=700, scale=2)
+    fig.write_html(changed_dst)
+    fig.write_image(changed_dst + ".pdf", width=1200, height=700, scale=2)
 
 
 def main():
