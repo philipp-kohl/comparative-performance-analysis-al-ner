@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/109
+experiment_id: '109'
+lifecycle_stage: active
+name: lc_best_jnlpba
+tags: {}

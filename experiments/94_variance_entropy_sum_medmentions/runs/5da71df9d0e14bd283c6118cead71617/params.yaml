@@ -1,0 +1,4 @@
+dev_path: data/processed_data/medmentions/dev.jsonl
+label_column: coarse_labels
+nlp_task: NLPTask.NER
+train_path: data/processed_data/medmentions/train.jsonl

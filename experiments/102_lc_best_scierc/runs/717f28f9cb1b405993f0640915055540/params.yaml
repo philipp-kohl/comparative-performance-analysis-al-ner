@@ -1,0 +1,5 @@
+dev_path: data/processed_data/scierc/dev.jsonl
+label_column: labels
+nlp_task: NLPTask.NER
+test_path: data/processed_data/scierc/test.jsonl
+train_path: data/processed_data/scierc/train.jsonl

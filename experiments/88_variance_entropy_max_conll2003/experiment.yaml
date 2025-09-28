@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/88
+experiment_id: '88'
+lifecycle_stage: active
+name: variance_entropy_max_conll2003
+tags: {}

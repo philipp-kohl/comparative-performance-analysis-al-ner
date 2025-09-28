@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/19
+experiment_id: '19'
+lifecycle_stage: active
+name: model_distil_roberta_crf_conll
+tags: {}

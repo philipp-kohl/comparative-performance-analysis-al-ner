@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/35
+experiment_id: '35'
+lifecycle_stage: active
+name: lc_max_i2b2
+tags: {}

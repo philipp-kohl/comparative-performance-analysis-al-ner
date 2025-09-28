@@ -1,0 +1,4 @@
+file: data/processed_data/conll2003/train.jsonl
+force: 'False'
+output: data/processed_data/conll2003/train.jsonl
+start_id: '0'

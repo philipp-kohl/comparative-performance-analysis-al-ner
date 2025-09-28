@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/40
+experiment_id: '40'
+lifecycle_stage: active
+name: entropy_max_conll2003
+tags: {}

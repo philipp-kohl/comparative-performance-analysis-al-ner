@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/13
+experiment_id: '13'
+lifecycle_stage: active
+name: variance_test_conll_fluctuation_historical_sequence
+tags: {}

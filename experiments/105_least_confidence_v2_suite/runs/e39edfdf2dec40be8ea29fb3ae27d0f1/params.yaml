@@ -1,0 +1,4 @@
+file: data/processed_data/scierc/train.jsonl
+force: 'False'
+output: data/processed_data/scierc/train.jsonl
+start_id: '0'

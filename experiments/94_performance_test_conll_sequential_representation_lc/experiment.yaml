@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/94
+experiment_id: '94'
+lifecycle_stage: active
+name: performance_test_conll_sequential_representation_lc
+tags: {}

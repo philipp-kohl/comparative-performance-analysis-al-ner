@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/114
+experiment_id: '114'
+lifecycle_stage: active
+name: margin_best_aurc
+tags: {}

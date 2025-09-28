@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/45
+experiment_id: '45'
+lifecycle_stage: active
+name: variance_test_medmentions_diversity
+tags: {}

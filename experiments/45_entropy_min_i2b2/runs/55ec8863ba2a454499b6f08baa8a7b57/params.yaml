@@ -1,0 +1,4 @@
+file: data/processed_data/i2b2/train.jsonl
+force: 'False'
+output: data/processed_data/i2b2/train.jsonl
+start_id: '0'

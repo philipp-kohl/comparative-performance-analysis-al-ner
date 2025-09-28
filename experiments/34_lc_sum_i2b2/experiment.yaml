@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/34
+experiment_id: '34'
+lifecycle_stage: active
+name: lc_sum_i2b2
+tags: {}

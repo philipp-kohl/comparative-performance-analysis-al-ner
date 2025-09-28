@@ -1,0 +1,9 @@
+epoch: 3.0
+train_f1_O: 0.9189984202384949
+train_f1_disease: 0.9618602991104126
+train_f1_macro: 0.6636762619018555
+train_f1_micro: 0.9946795701980591
+train_precision_macro: 0.6632533073425293
+train_precision_micro: 0.9946795701980591
+train_recall_macro: 0.6641041040420532
+train_recall_micro: 0.9946795701980591

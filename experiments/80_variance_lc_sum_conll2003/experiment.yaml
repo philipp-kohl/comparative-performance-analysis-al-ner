@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/80
+experiment_id: '80'
+lifecycle_stage: active
+name: variance_lc_sum_conll2003
+tags: {}

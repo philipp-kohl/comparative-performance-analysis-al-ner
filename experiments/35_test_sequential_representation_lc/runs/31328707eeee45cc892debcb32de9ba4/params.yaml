@@ -1,0 +1,4 @@
+file: /home/yk9203e/ner-corpora/processed_data/conll2003/dev.jsonl
+force: 'False'
+output: /home/yk9203e/ner-corpora/processed_data/conll2003/dev.jsonl
+start_id: '0'

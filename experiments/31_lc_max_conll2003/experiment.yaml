@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/31
+experiment_id: '31'
+lifecycle_stage: active
+name: lc_max_conll2003
+tags: {}

@@ -1,0 +1,5 @@
+iteration_duration: 860.0919706821442
+prediction_duration: 0.00024962425231933594
+proposing_duration: 110.03234148025513
+test_f1_macro: 0.5749238729476929
+training_duration: 750.0115549564362

@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/27
+experiment_id: '27'
+lifecycle_stage: active
+name: performance_test_germeval_fluctuation_historical_sequence
+tags: {}

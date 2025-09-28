@@ -1,0 +1,5 @@
+dev_path: /home/yk9203e/ner-corpora/processed_data/conll2003/dev.jsonl
+label_column: labels
+nlp_task: NER
+test_path: /home/yk9203e/ner-corpora/processed_data/conll2003/test.jsonl
+train_path: /home/yk9203e/ner-corpora/processed_data/conll2003/train.jsonl

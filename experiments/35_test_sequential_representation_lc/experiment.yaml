@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/35
+experiment_id: '35'
+lifecycle_stage: active
+name: test_sequential_representation_lc
+tags: {}

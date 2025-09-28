@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/75
+experiment_id: '75'
+lifecycle_stage: active
+name: variance_margin_max_conll2003
+tags: {}

@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/101
+experiment_id: '101'
+lifecycle_stage: active
+name: margin_best_jnlpba
+tags: {}

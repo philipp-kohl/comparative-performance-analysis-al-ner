@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/72
+experiment_id: '72'
+lifecycle_stage: active
+name: variance_margin_avg_medmentions
+tags: {}

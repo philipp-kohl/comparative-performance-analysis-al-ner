@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/18
+experiment_id: '18'
+lifecycle_stage: active
+name: entropy_avg_roberta_crf
+tags: {}

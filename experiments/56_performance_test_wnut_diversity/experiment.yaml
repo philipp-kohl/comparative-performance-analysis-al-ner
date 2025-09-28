@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/56
+experiment_id: '56'
+lifecycle_stage: active
+name: performance_test_wnut_diversity
+tags: {}

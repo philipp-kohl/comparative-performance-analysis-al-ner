@@ -1,0 +1,5 @@
+data_dir: /tmp/tmpn1_u_pfa/artifacts/data
+dev_file: dev
+file_format: jsonl
+test_file: test
+train_file: train

@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/34
+experiment_id: '34'
+lifecycle_stage: active
+name: test_k_means_cluster_bert
+tags: {}

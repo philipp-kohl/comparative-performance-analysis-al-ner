@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/20
+experiment_id: '20'
+lifecycle_stage: active
+name: performance_test_wnut_fluctuation_historical_sequence
+tags: {}

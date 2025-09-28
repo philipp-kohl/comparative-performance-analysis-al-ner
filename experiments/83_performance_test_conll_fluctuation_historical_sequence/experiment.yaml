@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/83
+experiment_id: '83'
+lifecycle_stage: active
+name: performance_test_conll_fluctuation_historical_sequence
+tags: {}

@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/57
+experiment_id: '57'
+lifecycle_stage: active
+name: lc_std_medmentions_fix
+tags: {}

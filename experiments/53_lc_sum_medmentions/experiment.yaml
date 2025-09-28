@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/53
+experiment_id: '53'
+lifecycle_stage: active
+name: lc_sum_medmentions
+tags: {}

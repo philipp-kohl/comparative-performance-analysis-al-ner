@@ -1046,106 +1046,129 @@ def compute_robustness_suite(robustness_suite_df: pd.DataFrame):
 
 
 def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df, dst: str):
+    """
+    Erstellt eine Heatmap:
+      - Farben: maskierte AUC (weiß für nicht-signifikant oder negative auc_diff)
+      - Texte: durchgängig die rohe auc_diff (auch wenn negativ oder nicht signifikant)
+    Voraussetzungen:
+      - Es existiert ein Mapping `strategy_group: Dict[str, str]` im Scope.
+      - `corpus_auc` und `domain_wilcoxon_df` enthalten Spalten:
+          ["strategy", "corpus"], außerdem:
+            - in `domain_wilcoxon_df`: "auc_diff", "stat_significant" (bool)
+            - in `corpus_auc`: (für Merge ausreichend dieselben Keys)
+    """
+    import numpy as np
+    import pandas as pd
+    import plotly.graph_objects as go
+    import os
+
+    # --- Merge & Grunddaten
     heatmap_data = pd.merge(domain_wilcoxon_df, corpus_auc, on=["strategy", "corpus"])
 
+    # Farben-Ziel: AUC nur wenn signifikant und positiv, sonst 0 (-> weiß)
     heatmap_data["AUC"] = heatmap_data["auc_diff"] * heatmap_data["stat_significant"] * (
-            heatmap_data["auc_diff"] > 0)
-    heatmap_data["strategy_group"] = heatmap_data["strategy"].map(strategy_group)
-
-    # Sort by strategy_group and strategy
-    strategy_group_order = {'exploitation': 1, 'exploration': 2, 'hybrid': 3}
-    heatmap_data["group_order"] = heatmap_data["strategy_group"].map(strategy_group_order)
-
-    heatmap_data.loc[heatmap_data["strategy"] == "entropy", "strategy"] = "Entropy"
-    heatmap_data.loc[heatmap_data["strategy"] == "fluctuation_history", "strategy"] = "Fluctuation History"
-    heatmap_data.loc[heatmap_data["strategy"] == "least_confidence", "strategy"] = "Least Confidence"
-    heatmap_data.loc[heatmap_data["strategy"] == "margin_confidence", "strategy"] = "Margin Confidence"
-    heatmap_data.loc[heatmap_data["strategy"] == "round_robin", "strategy"] = "Round Robin"
-    heatmap_data.loc[heatmap_data["strategy"] == "tag_count", "strategy"] = "Tag Count"
-    heatmap_data.loc[heatmap_data["strategy"] == "tag_flip", "strategy"] = "Tag Flip"
-    heatmap_data.loc[heatmap_data["strategy"] == "diversity", "strategy"] = "Diversity"
-    heatmap_data.loc[heatmap_data["strategy"] == "k_means_bert", "strategy"] = "BERT-KM"
-    heatmap_data.loc[heatmap_data["strategy"] == "representative_diversity", "strategy"] = "MRD"
-    heatmap_data.loc[heatmap_data["strategy"] == "information_density", "strategy"] = "Information Density"
-    heatmap_data.loc[heatmap_data["strategy"] == "sequential_representation_lc", "strategy"] = "Unsupervised LC"
-    heatmap_data.loc[heatmap_data["corpus"] == "SCIERC", "corpus"] = "SciERC"
-
-    heatmap_data = heatmap_data.sort_values(by=["group_order", "strategy"])
-
-    # Pivot the data
-    heatmap_data_pivot = heatmap_data.pivot(index='corpus', columns=['strategy_group', 'strategy'], values='AUC')
-    average_row = pd.DataFrame(
-        [heatmap_data_pivot.mean(skipna=True)],
-        index=["Ø AUC"]
+        heatmap_data["auc_diff"] > 0
     )
 
-    ###
-    # Spaltenweise Mittelwerte berechnen (Ø über Korpora pro Strategie)
-    # Neue Spalte: Durchschnitt pro Korpus (Zeilenmittelwert)
-    # heatmap_data_pivot[("Ø", "pro Korpus")] = heatmap_data_pivot.mean(axis=1, skipna=True)
-    # 1. Relevante Signifikanzdaten vorbereiten
-    significance_mask_df = heatmap_data[heatmap_data['stat_significant'] == True][['corpus', 'strategy']]
+    # Strategy-Gruppen anhängen
+    heatmap_data["strategy_group"] = heatmap_data["strategy"].map(strategy_group)
 
-    # 2. Liste der gültigen Kombinationen (corpus, strategy) in ein Set
-    valid_pairs = set(zip(significance_mask_df['corpus'], significance_mask_df['strategy']))
+    # Sortierreihenfolge der Gruppen
+    strategy_group_order = {"exploitation": 1, "exploration": 2, "hybrid": 3}
+    heatmap_data["group_order"] = heatmap_data["strategy_group"].map(strategy_group_order)
 
-    # 3. Maske erzeugen: gleiche Struktur wie heatmap_data_pivot
-    #    MultiIndex-Ebene 1 enthält Strategie-Namen
-    strategy_names = heatmap_data_pivot.columns.get_level_values(1)
-    corpus_names = heatmap_data_pivot.index
+    # Lesbare Namen
+    rename_map = {
+        "entropy": "Entropy",
+        "fluctuation_history": "Fluctuation History",
+        "least_confidence": "Least Confidence",
+        "margin_confidence": "Margin Confidence",
+        "round_robin": "Round Robin",
+        "tag_count": "Tag Count",
+        "tag_flip": "Tag Flip",
+        "diversity": "Diversity",
+        "k_means_bert": "BERT-KM",
+        "representative_diversity": "MRD",
+        "information_density": "Information Density",
+        "sequential_representation_lc": "Unsupervised LC",
+    }
+    heatmap_data["strategy"] = heatmap_data["strategy"].replace(rename_map)
+    heatmap_data["corpus"] = heatmap_data["corpus"].replace({"SCIERC": "SciERC"})
 
-    # 4. Maske mit denselben Dimensionen wie heatmap_data_pivot (Zeilen: Korpora, Spalten: Strategien)
-    mask = pd.DataFrame(False, index=corpus_names, columns=heatmap_data_pivot.columns)
+    # Sortieren
+    heatmap_data = heatmap_data.sort_values(by=["group_order", "strategy"])
 
-    # 5. Maske mit True befüllen, wo (corpus, strategy) signifikant ist
-    for corpus in corpus_names:
+    # --- Pivot: Farben (maskierte AUC) & Texte (rohe auc_diff)
+    heatmap_data_pivot = heatmap_data.pivot(
+        index="corpus", columns=["strategy_group", "strategy"], values="AUC"
+    )
+    diff_pivot = heatmap_data.pivot(
+        index="corpus", columns=["strategy_group", "strategy"], values="auc_diff"
+    )
+
+    # --- Signifikanzmaske erstellen (True = signifikant)
+    significance_mask_df = heatmap_data[heatmap_data["stat_significant"] == True][
+        ["corpus", "strategy"]
+    ]
+    valid_pairs = set(zip(significance_mask_df["corpus"], significance_mask_df["strategy"]))
+    mask = pd.DataFrame(False, index=heatmap_data_pivot.index, columns=heatmap_data_pivot.columns)
+    for corpus in heatmap_data_pivot.index:
         for col in heatmap_data_pivot.columns:
-            strategy = col[1]  # Spalten-MultiIndex (group, strategy)
+            strategy = col[1]  # (group, strategy)
             if (corpus, strategy) in valid_pairs:
                 mask.loc[corpus, col] = True
 
-    # 6. Durchschnitt nur über signifikante Zellen pro Zeile berechnen
-    #    (nicht-signifikante werden zu NaN gesetzt, dann mit mean(skipna=True))
+    # --- Ø-Spalte: Ø nur über signifikante Zellen
     filtered_values = heatmap_data_pivot.where(mask, np.nan)
     heatmap_data_pivot[("Ø", "pro Korpus")] = filtered_values.mean(axis=1, skipna=True)
-    ###
+
+    # Für Text-Ø auf Basis der diffs (ebenfalls nur über signifikante Zellen)
+    filtered_diffs = diff_pivot.where(mask, np.nan)
+    diff_pivot[("Ø", "pro Korpus")] = filtered_diffs.mean(axis=1, skipna=True)
+
+    # --- Ø-Zeilen unten anhängen
+    average_row = pd.DataFrame([heatmap_data_pivot.mean(skipna=True)], index=["Ø AUC"])
     heatmap_data_pivot = pd.concat([heatmap_data_pivot, average_row])
+
+    diff_average_row = pd.DataFrame([diff_pivot.mean(skipna=True)], index=["Ø AUC"])
+    diff_text_pivot = pd.concat([diff_pivot, diff_average_row])
+
+    # --- CSV export (optional)
+    os.makedirs("./results", exist_ok=True)
     heatmap_data_pivot.to_csv("./results/heatmap.csv")
 
-    # Create the multi-category x-axis labels
-    x_labels = [list(heatmap_data_pivot.columns.get_level_values(0)),
-                list(heatmap_data_pivot.columns.get_level_values(1))]
+    # --- Achsenlabels
+    x_labels = [
+        list(heatmap_data_pivot.columns.get_level_values(0)),
+        list(heatmap_data_pivot.columns.get_level_values(1)),
+    ]
 
-    # Create the heatmap using go.Heatmap for better control over axis labels
-    int_labels = np.round(heatmap_data_pivot.values, 2)
-    text_labels = np.where(
-        (int_labels == 0) | np.isnan(int_labels),
-        "",
-        int_labels
+    # --- TEXTLABELS: aus diff_text_pivot (immer auc_diff anzeigen)
+    diff_text_pivot = diff_text_pivot.reindex(
+        index=heatmap_data_pivot.index, columns=heatmap_data_pivot.columns
+    )
+    text_vals = np.round(diff_text_pivot.values, 2)
+    text_labels = np.where(np.isnan(text_vals), "", np.char.mod("%.2f", text_vals))
+
+    # --- HEATMAP Plot
+    fig = go.Figure(
+        data=go.Heatmap(
+            z=heatmap_data_pivot.values,  # Farben: maskierte AUC
+            x=[x_labels[0], x_labels[1]],
+            y=heatmap_data_pivot.index,
+            colorscale=[[0, "#ffffff"], [1e-6, "#e4ebf2"], [1, "#4e95d9"]],
+            colorbar=dict(title="AUC"),
+            showscale=False,
+            text=text_labels,  # Texte: auc_diff (auch negativ/unsignifikant)
+            texttemplate="%{text}",
+            textfont={"size": 20},
+        )
     )
 
-    fig = go.Figure(data=go.Heatmap(
-        z=heatmap_data_pivot.values,
-        x=[x_labels[0], x_labels[1]],
-        y=heatmap_data_pivot.index,
-        colorscale=[[0, '#ffffff'], [1e-6, '#e4ebf2'], [1, '#4e95d9']],
-        colorbar=dict(title="AUC"),
-        showscale=False,
-        text=text_labels,
-        texttemplate="%{text}",
-        textfont={"size": 20},
-    ))
-
-    # Update layout for multi-category axis
     fig.update_layout(
         title=None,
-        xaxis=dict(title=None,
-                   tickangle=-80,
-                   tickfont={'size': 20}),
-        yaxis=dict(title=None,
-                   tickfont={'size': 20})
-    )
-    fig.update_layout(
+        xaxis=dict(title=None, tickangle=-80, tickfont={"size": 20}),
+        yaxis=dict(title=None, tickfont={"size": 20}),
         shapes=[
             dict(
                 type="line",
@@ -1155,13 +1178,13 @@ def create_heatmap_for_best_strategies_per_domain(corpus_auc, domain_wilcoxon_df
                 x1=1,
                 y0=6.5,
                 y1=6.5,
-                line=dict(color="black", width=2)
+                line=dict(color="black", width=2),
             )
-        ]
+        ],
     )
 
+    # --- Export
     changed_dst = dst.replace(".html", "")
-    # Show the plot
     fig.write_html(changed_dst)
     fig.write_image(changed_dst + ".pdf", width=1200, height=700, scale=2)
 

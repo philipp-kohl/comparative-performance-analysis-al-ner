@@ -1,0 +1,5 @@
+data_dir: /tmp/tmppsg_s_5t/artifacts/data
+dev_file: dev
+file_format: jsonl
+test_file: test
+train_file: train

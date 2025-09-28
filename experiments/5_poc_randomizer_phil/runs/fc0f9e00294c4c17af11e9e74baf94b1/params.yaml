@@ -1,0 +1,4 @@
+file: data/processed_data/ontonotes_v5/train.jsonl
+force: 'False'
+output: data/processed_data/ontonotes_v5/train.jsonl
+start_id: '0'

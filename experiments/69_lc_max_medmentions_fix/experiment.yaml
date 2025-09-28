@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/69
+experiment_id: '69'
+lifecycle_stage: active
+name: lc_max_medmentions_fix
+tags: {}

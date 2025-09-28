@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/31
+experiment_id: '31'
+lifecycle_stage: active
+name: performance_test_germeval_round_robin_highest_confidence
+tags: {}

@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/79
+experiment_id: '79'
+lifecycle_stage: active
+name: variance_test_conll_sequential_representation_lc_v2
+tags: {}

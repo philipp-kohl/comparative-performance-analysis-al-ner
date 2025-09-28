@@ -1,0 +1,3 @@
+dev_path: /home/yk9203e/ner-corpora/processed_data/conll2003/dev.jsonl
+test_path: /home/yk9203e/ner-corpora/processed_data/conll2003/test.jsonl
+train_path: /home/yk9203e/ner-corpora/processed_data/conll2003/train.jsonl

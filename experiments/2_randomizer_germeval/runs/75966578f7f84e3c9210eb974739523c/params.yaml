@@ -1,0 +1,4 @@
+file: data/processed_data/germeval_14/dev.jsonl
+force: 'False'
+output: data/processed_data/germeval_14/dev.jsonl
+start_id: '0'

@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/26
+experiment_id: '26'
+lifecycle_stage: active
+name: margin_max_i2b2
+tags: {}

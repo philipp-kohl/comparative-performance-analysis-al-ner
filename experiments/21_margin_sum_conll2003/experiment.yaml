@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/21
+experiment_id: '21'
+lifecycle_stage: active
+name: margin_sum_conll2003
+tags: {}

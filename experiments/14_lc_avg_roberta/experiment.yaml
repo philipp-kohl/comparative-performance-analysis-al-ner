@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/14
+experiment_id: '14'
+lifecycle_stage: active
+name: lc_avg_roberta
+tags: {}

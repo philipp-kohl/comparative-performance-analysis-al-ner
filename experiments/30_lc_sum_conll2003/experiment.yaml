@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/30
+experiment_id: '30'
+lifecycle_stage: active
+name: lc_sum_conll2003
+tags: {}

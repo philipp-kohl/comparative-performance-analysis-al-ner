@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/41
+experiment_id: '41'
+lifecycle_stage: active
+name: entropy_min_conll2003
+tags: {}

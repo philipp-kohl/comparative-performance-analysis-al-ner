@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/115
+experiment_id: '115'
+lifecycle_stage: active
+name: lc_best_scierc_data_correct
+tags: {}

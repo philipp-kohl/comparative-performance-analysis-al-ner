@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/62
+experiment_id: '62'
+lifecycle_stage: active
+name: margin_min_medmentions_fix
+tags: {}

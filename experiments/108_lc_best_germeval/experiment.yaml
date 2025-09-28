@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/108
+experiment_id: '108'
+lifecycle_stage: active
+name: lc_best_germeval
+tags: {}

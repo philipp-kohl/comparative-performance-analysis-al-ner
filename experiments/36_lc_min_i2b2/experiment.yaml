@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/36
+experiment_id: '36'
+lifecycle_stage: active
+name: lc_min_i2b2
+tags: {}

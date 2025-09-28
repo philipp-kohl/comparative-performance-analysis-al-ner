@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/22
+experiment_id: '22'
+lifecycle_stage: active
+name: performance_test_wnut_round_robin_highest_confidence
+tags: {}

@@ -1,0 +1,4 @@
+file: /home/yk9203e/ner-corpora//train.jsonl
+force: 'False'
+output: /home/yk9203e/ner-corpora//train.jsonl
+start_id: '0'

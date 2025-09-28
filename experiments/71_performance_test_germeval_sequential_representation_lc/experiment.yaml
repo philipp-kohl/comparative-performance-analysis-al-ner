@@ -1,0 +1,5 @@
+artifact_location: mlflow-artifacts:/71
+experiment_id: '71'
+lifecycle_stage: active
+name: performance_test_germeval_sequential_representation_lc
+tags: {}

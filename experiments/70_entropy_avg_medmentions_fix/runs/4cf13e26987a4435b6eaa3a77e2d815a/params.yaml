@@ -1,0 +1,3 @@
+dev_path: data/processed_data/medmentions/dev.jsonl
+test_path: data/processed_data/medmentions/test.jsonl
+train_path: data/processed_data/medmentions/train.jsonl
